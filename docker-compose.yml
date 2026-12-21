@@ -12,6 +12,7 @@ services:
       - PORT=${PORT:-3008}
       - DATABASE_URL=${DATABASE_URL}
       - ADMIN_API_KEY=${ADMIN_API_KEY}
+      - SYNC_API_KEY=${SYNC_API_KEY}
       - ADMIN_USERNAME=${ADMIN_USERNAME}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - NO_DB=${NO_DB:-false}
