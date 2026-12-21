@@ -1012,6 +1012,64 @@ const getAttendanceLogs = async (limit = 100, offset = 0, sn = null, pin = null,
   };
 };
 
+// Get lightweight attendance logs feed for incremental pull-based sync (no photo join, no count)
+const getAttendanceLogsForSync = async ({
+  since,
+  afterSn = null,
+  afterPin = null,
+  afterCheckTime = null,
+  sn = null,
+  limit = 500
+}) => {
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 500, 1), 2000);
+  const params = [];
+  const conditions = [
+    'a.received_at IS NOT NULL',
+    "a.received_at <= NOW() - INTERVAL '5 seconds'"
+  ];
+
+  const hasCursorTieBreaker = Boolean(afterSn && afterPin && afterCheckTime);
+  if (hasCursorTieBreaker) {
+    params.push(since, afterSn, afterPin, afterCheckTime);
+    conditions.push(
+      `(a.received_at, a.device_sn, a.user_pin, a.check_time) > ($1::timestamp, $2::varchar, $3::varchar, $4::timestamp)`
+    );
+  } else {
+    params.push(since);
+    conditions.push(`a.received_at >= $1::timestamp`);
+  }
+
+  if (sn) {
+    params.push(sn);
+    conditions.push(`a.device_sn = $${params.length}`);
+  }
+
+  // Ambil limit + 1 untuk menentukan has_more tanpa query COUNT(*)
+  params.push(safeLimit + 1);
+  const query = `
+    SELECT
+      a.device_sn,
+      a.user_pin,
+      TO_CHAR(a.check_time, 'YYYY-MM-DD HH24:MI:SS') AS check_time,
+      a.status,
+      a.verify_mode,
+      TO_CHAR(a.received_at, 'YYYY-MM-DD HH24:MI:SS.US') AS received_at
+    FROM attendance_logs a
+    WHERE ${conditions.join(' AND ')}
+    ORDER BY a.received_at ASC, a.device_sn ASC, a.user_pin ASC, a.check_time ASC
+    LIMIT $${params.length}
+  `;
+
+  const result = await db.query(query, params);
+  const hasMore = result.rows.length > safeLimit;
+  const rows = hasMore ? result.rows.slice(0, safeLimit) : result.rows;
+
+  return {
+    rows,
+    hasMore
+  };
+};
+
 // Get dashboard statistics (with optional OPD filter)
 const getDashboardStats = async (opdId = null) => {
   const opdIds = normalizeOpdFilter(opdId);
@@ -1588,6 +1646,7 @@ module.exports = {
   listPegawai,
   searchPegawaiByName,
   getAttendanceLogs,
+  getAttendanceLogsForSync,
   getDashboardStats,
   getCommandById,
   updateCommandStatus,

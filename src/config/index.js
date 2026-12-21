@@ -7,6 +7,7 @@ module.exports = {
   DATABASE_URL: process.env.DATABASE_URL,
   NODE_ENV: process.env.NODE_ENV || "development",
   JWT_SECRET: process.env.ADMIN_API_KEY,
+  SYNC_API_KEY: process.env.SYNC_API_KEY,
   ADMIN_USERNAME: process.env.ADMIN_USERNAME,
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
 
