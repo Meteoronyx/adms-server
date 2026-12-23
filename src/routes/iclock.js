@@ -347,15 +347,7 @@ router.post(config.PATHS.ICLOCK.DEVICECMD, rawBodyParser, async (req, res) => {
     }
 
     if (req.rawBody && /CMD=CHECK/i.test(req.rawBody)) {
-      const activeMode = reuploadService.getHandshakeMode(SN);
       reuploadService.clearHandshakeMode(SN);
-      if (activeMode === 'users_only') {
-        await commandService.queueCommand(SN, config.COMMAND_TYPES.SET_OPTION, {
-          name: 'TransFlag',
-          value: attendanceService.DEFAULT_TRANS_FLAG
-        });
-        logger.info('Queued TransFlag restore after users-only sync', { sn: SN });
-      }
     }
 
     // Broadcast device update via Socket.io to trigger frontend real-time updates (OPD-scoped)
