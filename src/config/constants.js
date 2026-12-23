@@ -125,7 +125,7 @@ module.exports = {
 
   // Auto-clear attendance log schedule & threshold
   AUTO_CLEAR_LOG: {
-    ENABLED: true,
+    ENABLED: false,
     SCHEDULE_HOUR: 2,
     SCHEDULE_MINUTE: 0,
     TIMEZONE: 'Asia/Jakarta',

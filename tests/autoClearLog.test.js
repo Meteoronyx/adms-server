@@ -68,7 +68,35 @@ test('processCommandResult parses INFO payload and updates device transactionCou
   assert.equal(updatedInfos[0].info.userCount, 1);
 });
 
+test('processCommandResult does NOT queue CLEAR_LOG when AUTO_CLEAR_LOG.ENABLED is false', async (t) => {
+  const originalEnabled = config.AUTO_CLEAR_LOG.ENABLED;
+  config.AUTO_CLEAR_LOG.ENABLED = false;
+  t.after(() => { config.AUTO_CLEAR_LOG.ENABLED = originalEnabled; });
+
+  const queued = [];
+  stubQueries(t, {
+    getCommandById: async () => ({
+      id: 1020,
+      device_sn: 'SN-TEST-001',
+      command_type: config.COMMAND_TYPES.INFO,
+      command_params: { autoClearCheck: true },
+      status: 'executed'
+    }),
+    insertCommand: async (sn, type, params) => {
+      queued.push({ sn, type, params });
+      return { id: 1021 };
+    }
+  });
+
+  await commandService.processCommandResult('SN-TEST-001', 1020, 0, SAMPLE_X601_INFO);
+  assert.equal(queued.length, 0);
+});
+
 test('processCommandResult queues CLEAR_LOG when autoClearCheck is true and transactionCount > 90000', async (t) => {
+  const originalEnabled = config.AUTO_CLEAR_LOG.ENABLED;
+  config.AUTO_CLEAR_LOG.ENABLED = true;
+  t.after(() => { config.AUTO_CLEAR_LOG.ENABLED = originalEnabled; });
+
   const queued = [];
   stubQueries(t, {
     getCommandById: async () => ({
@@ -146,6 +174,10 @@ test('processCommandResult does NOT queue CLEAR_LOG for manual INFO even if tran
 });
 
 test('processCommandResult is idempotent when firmware sends duplicate POST /iclock/devicecmd', async (t) => {
+  const originalEnabled = config.AUTO_CLEAR_LOG.ENABLED;
+  config.AUTO_CLEAR_LOG.ENABLED = true;
+  t.after(() => { config.AUTO_CLEAR_LOG.ENABLED = originalEnabled; });
+
   let status = 'executed';
   const queued = [];
   const statusUpdates = [];
@@ -222,8 +254,13 @@ test('autoClearScheduler.runAutoClearCheck queues INFO only for verified devices
 });
 
 test('autoClearScheduler.tick triggers once at 02:00 WIB and skips repeat ticks on the same day', async (t) => {
+  const originalEnabled = config.AUTO_CLEAR_LOG.ENABLED;
+  config.AUTO_CLEAR_LOG.ENABLED = true;
   autoClearScheduler._resetForTest();
-  t.after(() => autoClearScheduler._resetForTest());
+  t.after(() => {
+    config.AUTO_CLEAR_LOG.ENABLED = originalEnabled;
+    autoClearScheduler._resetForTest();
+  });
 
   const queued = [];
   stubQueries(t, {
